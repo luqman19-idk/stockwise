@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StockWise — Know What to Order Before You Run Out</title>
+  <meta
+    name="description"
+    content="Pick a product, enter your current stock, and get a clear reorder recommendation."
+  />
+
+  <!-- Fonts: Plus Jakarta Sans + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Chart.js -->
+  <script
+    src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"
+    defer
+  ></script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Ambient Background Orbs & Subtle Grid -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="orb orb-indigo"></div>
+    <div class="orb orb-sapphire"></div>
+    <div class="orb orb-emerald"></div>
+    <div class="bg-grid"></div>
+  </div>
+
+  <!-- App Shell -->
+  <div class="app-shell">
+    <!-- Clean Top Navigation Bar -->
+    <header class="topbar glass-card">
+      <a href="#reorder-tool" class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="18" width="6" height="10" rx="2" fill="url(#sw1)" />
+            <rect x="13" y="11" width="6" height="17" rx="2" fill="url(#sw2)" />
+            <rect x="22" y="5" width="6" height="23" rx="2" fill="url(#sw3)" />
+            <defs>
+              <linearGradient id="sw1" x1="7" y1="18" x2="7" y2="28" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#818CF8" />
+                <stop offset="1" stop-color="#4F46E5" stop-opacity="0.7" />
+              </linearGradient>
+              <linearGradient id="sw2" x1="16" y1="11" x2="16" y2="28" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#38BDF8" />
+                <stop offset="1" stop-color="#0284C7" stop-opacity="0.7" />
+              </linearGradient>
+              <linearGradient id="sw3" x1="25" y1="5" x2="25" y2="28" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#34D399" />
+                <stop offset="1" stop-color="#059669" stop-opacity="0.7" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="brand-name">StockWise</span>
+      </a>
+
+      <div class="topbar-right">
+        <nav class="topbar-nav" aria-label="Primary">
+          <a href="#reorder-tool" class="nav-link">Reorder Tool</a>
+          <a href="#products" class="nav-link">Products</a>
+        </nav>
+
+        <div id="api-status-pill" class="api-pill api-connecting" role="status" aria-live="polite">
+          <span class="status-dot"></span>
+          <span id="api-status-text">Connecting</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Cold-Start / Error Banner -->
+    <div id="system-banner" class="system-banner hidden" role="status" aria-live="polite">
+      <div class="banner-inner">
+        <div class="banner-left">
+          <span id="banner-spinner" class="banner-spinner" aria-hidden="true"></span>
+          <div>
+            <strong id="banner-title">Waking up the service...</strong>
+            <p id="banner-message">
+              First load can take 20–50 seconds while the server wakes up. Hang tight.
+            </p>
+          </div>
+        </div>
+        <div class="banner-actions">
+          <span id="banner-timer" class="mono banner-timer hidden">0s</span>
+          <button id="banner-retry-btn" class="btn btn-secondary btn-sm hidden" type="button">
+            Try again
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="main-content">
+      <!-- Hero Intro -->
+      <section class="hero-intro">
+        <h1 class="hero-title">Know what to order before you run out.</h1>
+        <p class="hero-subtitle">
+          Pick a product, enter your current stock, and get a clear reorder recommendation.
+        </p>
+      </section>
+
+      <!-- Reorder Tool -->
+      <section id="reorder-tool" class="section" aria-label="Reorder Tool">
+        <div class="simulator-grid">
+          <!-- Left Glass Panel: Your inventory -->
+          <div class="glass-card sim-controls">
+            <div class="panel-header">
+              <h2>Your inventory</h2>
+              <button id="reset-params-btn" class="btn-link" type="button">Reset</button>
+            </div>
+
+            <!-- Searchable Product Dropdown -->
+            <div class="control-group">
+              <label for="sku-search-input" class="control-label">
+                <span>Pick a product</span>
+              </label>
+
+              <div class="sku-combobox" id="sku-combobox">
+                <div class="combobox-trigger-wrap">
+                  <svg class="input-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path
+                      d="M9 15.5A6.5 6.5 0 1 0 9 2.5a6.5 6.5 0 0 0 0 13ZM17.5 17.5l-3.6-3.6"
+                      stroke="currentColor"
+                      stroke-width="1.7"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                  <input
+                    id="sku-search-input"
+                    type="text"
+                    class="control-input combobox-input"
+                    placeholder="Loading products..."
+                    autocomplete="off"
+                    role="combobox"
+                    aria-expanded="false"
+                    aria-controls="sku-dropdown-list"
+                    aria-autocomplete="list"
+                    disabled
+                  />
+                  <button
+                    id="sku-dropdown-toggle"
+                    class="combobox-chevron"
+                    type="button"
+                    aria-label="Toggle product list"
+                    disabled
+                  >
+                    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <path
+                        d="M5.5 7.5 10 12l4.5-4.5"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                  </button>
+                </div>
+                <ul id="sku-dropdown-list" class="combobox-list hidden" role="listbox" aria-label="Products"></ul>
+              </div>
+              <div id="selected-sku-preview" class="selected-sku-preview hidden">
+                <span id="preview-code" class="mono preview-code">—</span>
+                <span id="preview-desc" class="preview-desc">—</span>
+              </div>
+            </div>
+
+            <!-- Stock You Have Now -->
+            <div class="control-group">
+              <div class="control-label">
+                <label for="current-stock-input">Stock you have now</label>
+                <span class="label-hint mono">units</span>
+              </div>
+              <div class="stock-input-row">
+                <button id="stock-dec-btn" class="stepper-btn" type="button" aria-label="Decrease stock by 25">
+                  −
+                </button>
+                <input
+                  id="current-stock-input"
+                  type="number"
+                  class="control-input stock-number-input mono"
+                  value="100"
+                  min="0"
+                  max="100000"
+                  step="1"
+                  inputmode="numeric"
+                />
+                <button id="stock-inc-btn" class="stepper-btn" type="button" aria-label="Increase stock by 25">
+                  +
+                </button>
+              </div>
+              <div class="quick-presets" aria-label="Quick stock values">
+                <button type="button" class="preset-chip mono" data-stock="0">0</button>
+                <button type="button" class="preset-chip mono" data-stock="50">50</button>
+                <button type="button" class="preset-chip mono active" data-stock="100">100</button>
+                <button type="button" class="preset-chip mono" data-stock="250">250</button>
+                <button type="button" class="preset-chip mono" data-stock="500">500</button>
+              </div>
+            </div>
+
+            <!-- Delivery Time Slider -->
+            <div class="control-group">
+              <div class="control-label">
+                <label for="lead-time-slider">Delivery time (weeks)</label>
+                <span id="lead-time-value" class="slider-value mono">2 wks</span>
+              </div>
+              <input
+                id="lead-time-slider"
+                type="range"
+                class="range-slider"
+                min="1"
+                max="8"
+                step="1"
+                value="2"
+              />
+              <div class="slider-ticks mono">
+                <span>1</span>
+                <span>2</span>
+                <span>4</span>
+                <span>6</span>
+                <span>8</span>
+              </div>
+            </div>
+
+            <!-- Backup Stock Slider -->
+            <div class="control-group">
+              <div class="control-label">
+                <label for="safety-buffer-slider">Backup stock (%)</label>
+                <span id="safety-buffer-value" class="slider-value mono">20%</span>
+              </div>
+              <input
+                id="safety-buffer-slider"
+                type="range"
+                class="range-slider"
+                min="0"
+                max="60"
+                step="1"
+                value="20"
+              />
+              <div class="slider-ticks mono">
+                <span>0%</span>
+                <span>15%</span>
+                <span>30%</span>
+                <span>45%</span>
+                <span>60%</span>
+              </div>
+            </div>
+
+            <!-- Test a Price Change Slider -->
+            <div class="control-group">
+              <div class="control-label">
+                <label for="price-change-slider">Test a price change (%)</label>
+                <span id="price-change-value" class="slider-value mono">0%</span>
+              </div>
+              <div class="bipolar-slider-wrap">
+                <input
+                  id="price-change-slider"
+                  type="range"
+                  class="range-slider range-bipolar"
+                  min="-30"
+                  max="30"
+                  step="1"
+                  value="0"
+                />
+                <span class="center-tick" aria-hidden="true"></span>
+              </div>
+              <div class="slider-ticks mono">
+                <span>-30%</span>
+                <span>-15%</span>
+                <span>0%</span>
+                <span>+15%</span>
+                <span>+30%</span>
+              </div>
+            </div>
+
+            <!-- Action Row -->
+            <div class="sim-actions">
+              <button id="run-sim-btn" class="btn btn-primary btn-run" type="button" disabled>
+                <span class="btn-spinner hidden" id="run-sim-spinner" aria-hidden="true"></span>
+                <span id="run-sim-label">Check reorder</span>
+              </button>
+              <label class="live-toggle" title="Update automatically as you move sliders">
+                <input id="live-update-toggle" type="checkbox" checked />
+                <span class="toggle-track" aria-hidden="true">
+                  <span class="toggle-thumb"></span>
+                </span>
+                <span class="toggle-label">Live</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Right Glass Panel: Recommendation -->
+          <div class="glass-card sim-output" id="sim-output-panel">
+            <!-- Loading Skeleton -->
+            <div id="sim-skeleton" class="sim-skeleton">
+              <div class="skel-row" style="justify-content: space-between; margin-top: 0;">
+                <div class="skel skel-sm" style="width: 132px; height: 28px; border-radius: 999px;"></div>
+                <div class="skel skel-sm" style="width: 100px; height: 22px;"></div>
+              </div>
+              <div class="skel skel-xl" style="width: 65%; margin-top: 20px;"></div>
+              <div class="skel skel-sm" style="width: 82%; margin-top: 10px;"></div>
+              <div class="skel-metrics-grid">
+                <div class="skel skel-tile"></div>
+                <div class="skel skel-tile"></div>
+                <div class="skel skel-tile"></div>
+                <div class="skel skel-tile"></div>
+              </div>
+              <div class="skel skel-chart"></div>
+            </div>
+
+            <!-- Live Recommendation -->
+            <div id="sim-results" class="sim-results hidden">
+              <div class="output-top-row">
+                <span class="panel-eyebrow">Recommendation</span>
+                <span id="status-badge" class="status-badge status-healthy">
+                  <span class="status-badge-dot"></span>
+                  <span id="status-text">HEALTHY</span>
+                </span>
+              </div>
+
+              <!-- Big Plain-English Decision Headline -->
+              <div id="decision-hero" class="decision-hero decision-healthy">
+                <div class="decision-headline-row">
+                  <h2 id="decision-headline" class="decision-headline">—</h2>
+                  <span id="weeks-cover-chip" class="cover-chip mono">— wks left</span>
+                </div>
+                <p id="decision-reason" class="decision-reason">
+                  Pick a product to see how much to order.
+                </p>
+              </div>
+
+              <!-- 4 Plain-English Stat Tiles -->
+              <div class="output-metrics-grid">
+                <div class="metric-tile">
+                  <span class="metric-label">Est. weekly sales</span>
+                  <span id="out-weekly-demand" class="metric-value mono">—</span>
+                </div>
+                <div class="metric-tile">
+                  <span class="metric-label">Sales while waiting</span>
+                  <span id="out-lead-demand" class="metric-value mono">—</span>
+                </div>
+                <div class="metric-tile">
+                  <span class="metric-label">Backup units</span>
+                  <span id="out-safety-stock" class="metric-value mono">—</span>
+                </div>
+                <div class="metric-tile metric-tile-accent">
+                  <span class="metric-label">Ideal stock</span>
+                  <span id="out-target-stock" class="metric-value mono">—</span>
+                </div>
+              </div>
+
+              <!-- Selected Product Info Strip -->
+              <div class="sku-meta-bar">
+                <div class="sku-meta-title">
+                  <span id="meta-sku-code" class="mono meta-code-pill">—</span>
+                  <span id="meta-sku-desc" class="meta-sku-desc">—</span>
+                </div>
+                <div class="sku-meta-pills">
+                  <div class="mini-stat">
+                    <span class="mini-stat-label">Price</span>
+                    <span id="meta-price" class="mini-stat-val mono">—</span>
+                  </div>
+                  <div class="mini-stat">
+                    <span class="mini-stat-label">Return %</span>
+                    <span id="meta-return-rate" class="mini-stat-val mono">—</span>
+                  </div>
+                  <div class="mini-stat">
+                    <span class="mini-stat-label">Sold</span>
+                    <span id="meta-total-sold" class="mini-stat-val mono">—</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Clean Bar Chart -->
+              <div class="chart-card">
+                <div class="chart-header">
+                  <h3>Stock comparison</h3>
+                  <span id="price-delta-pill" class="price-delta-pill mono hidden">0% price</span>
+                </div>
+                <div class="chart-wrap">
+                  <canvas id="stock-comparison-chart" aria-label="Stock comparison bar chart"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Products Table -->
+      <section id="products" class="section" aria-labelledby="products-heading">
+        <div class="section-header">
+          <div>
+            <h2 id="products-heading">Your products</h2>
+            <p class="section-caption">Click any product to check if you need to reorder.</p>
+          </div>
+        </div>
+
+        <div class="glass-card explorer-card">
+          <!-- Toolbar -->
+          <div class="table-toolbar">
+            <div class="search-box">
+              <svg class="input-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path
+                  d="M9 15.5A6.5 6.5 0 1 0 9 2.5a6.5 6.5 0 0 0 0 13ZM17.5 17.5l-3.6-3.6"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <input
+                id="table-search-input"
+                type="text"
+                class="control-input search-input"
+                placeholder="Search by code or product name..."
+                autocomplete="off"
+              />
+              <button
+                id="table-search-clear"
+                class="search-clear hidden"
+                type="button"
+                aria-label="Clear search"
+              >
+                ×
+              </button>
+            </div>
+
+            <div class="toolbar-right">
+              <!-- ABC filter pills are shown dynamically ONLY if multiple classes exist -->
+              <div id="abc-filter-group" class="filter-pills hidden" role="group" aria-label="Filter by class"></div>
+              <span id="table-showing-label" class="showing-label mono"></span>
+            </div>
+          </div>
+
+          <!-- Table -->
+          <div class="table-scroll">
+            <table class="sku-table" aria-label="Your products">
+              <thead>
+                <tr>
+                  <th class="sortable" data-sort="StockCode" aria-sort="none">
+                    <button type="button" class="sort-btn">
+                      Code <span class="sort-icon" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th class="sortable" data-sort="description" aria-sort="none">
+                    <button type="button" class="sort-btn">
+                      Product <span class="sort-icon" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th class="sortable align-right" data-sort="avg_price" aria-sort="none">
+                    <button type="button" class="sort-btn">
+                      Price <span class="sort-icon" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th class="sortable align-right" data-sort="return_rate_pct" aria-sort="none">
+                    <button type="button" class="sort-btn">
+                      Return % <span class="sort-icon" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th class="sortable align-right sorted-desc" data-sort="total_sold" aria-sort="descending">
+                    <button type="button" class="sort-btn">
+                      Sold <span class="sort-icon" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="sku-table-body">
+                <tr class="skeleton-row" aria-hidden="true"><td colspan="5"><div class="skel skel-table-row"></div></td></tr>
+                <tr class="skeleton-row" aria-hidden="true"><td colspan="5"><div class="skel skel-table-row"></div></td></tr>
+                <tr class="skeleton-row" aria-hidden="true"><td colspan="5"><div class="skel skel-table-row"></div></td></tr>
+                <tr class="skeleton-row" aria-hidden="true"><td colspan="5"><div class="skel skel-table-row"></div></td></tr>
+                <tr class="skeleton-row" aria-hidden="true"><td colspan="5"><div class="skel skel-table-row"></div></td></tr>
+                <tr class="skeleton-row" aria-hidden="true"><td colspan="5"><div class="skel skel-table-row"></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Minimal Footer with Model Details Trigger -->
+    <footer class="footer">
+      <span class="footer-brand">StockWise</span>
+      <button id="open-model-modal-btn" class="footer-details-btn" type="button">
+        Model details
+      </button>
+    </footer>
+  </div>
+
+  <!-- Technical Model Details Modal (GET /metrics) -->
+  <div id="model-modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card glass-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="modal-title">Model details</h3>
+          <p id="modal-subtitle" class="modal-subtitle">Accuracy comparison from live API</p>
+        </div>
+        <button id="close-model-modal-btn" class="modal-close-btn" type="button" aria-label="Close model details">
+          ×
+        </button>
+      </div>
+
+      <div id="modal-metrics-body" class="modal-body">
+        <div class="modal-loading">Loading metrics...</div>
+      </div>
+
+      <div id="modal-meta-footer" class="modal-footer-meta mono"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
